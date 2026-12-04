@@ -46,6 +46,9 @@ try {
     join(out, 'dossier.json'),
     buildDossier(out, caps),
   );
+  // The grader reads /output as another user: make the dossier readable
+  // by anyone regardless of the container's umask.
+  chmodSync(join(out, 'dossier.json'), 0o644);
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
   // buildDossier stops at its first refusal; print every one, each path with the cap it is over, and exit 1. The
@@ -86,7 +89,10 @@ function clearOutputDir(dir: string): void {
   }
 }
 
-/** Normalise file modes to 0644 and directory modes to 0755 under `dir`. */
+/** Normalise file modes to 0644 and directory modes to 0755 under `dir`.
+ * Only entries INSIDE dir are chmodded: dir itself (the grader's /output
+ * mount point) must never be chmodded — it is owned by root and chmod
+ * fails with EPERM, which exits the run with code 1. */
 function normaliseModes(dir: string): void {
   const stack = [dir];
   while (stack.length > 0) {
@@ -101,7 +107,6 @@ function normaliseModes(dir: string): void {
       }
     }
   }
-  chmodSync(dir, 0o755);
 }
 
 // ---- dossier refusals: this block is the same in every make.fun game and app kit's main.ts ----
